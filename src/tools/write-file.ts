@@ -28,7 +28,7 @@ export const registerWriteFileTool = (server: McpServer) => {
                 return {
                     content: [{
                         type: "text",
-                        text: `File written successfully to ${path}`,
+                        text: `File written successfully to ${securePath}`,
                     }]
                 }
             }
