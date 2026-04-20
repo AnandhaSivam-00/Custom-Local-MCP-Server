@@ -1,6 +1,8 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import fs from 'fs/promises';
+import dotenv from 'dotenv';
+dotenv.config();
 
 import { registerSearchTool } from './tools/search.js';
 import { registerReadFileTool } from './tools/read-file.js';
