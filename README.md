@@ -77,7 +77,3 @@ Type `exit` or `quit` to end the session.
 ## Security Note
 
 This tool has write access to your local files within the `ALLOWED_DIR` (specified by `MCP_WORKSPACE_PATH`). Always review the actions the AI is proposing before allowing it to proceed if used in a production environment.
-
-## License
-
-ISC
