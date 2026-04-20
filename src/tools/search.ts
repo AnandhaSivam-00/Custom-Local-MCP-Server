@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { basename } from "path";
 import { z } from "zod";
 
-import { walkDirectory } from "../utils/helper.js";
+import { ALLOWED_DIR, getSecureAbsolutePath, walkDirectory } from "../utils/helper.js";
 
 async function searchFiles(dirPath: string, searchTerm: string): Promise<string[]> {
     const matches: string[] = [];
@@ -26,13 +26,15 @@ export const registerSearchTool = (server: McpServer) => {
             title: "Search Local Files",
             description: "Searches for files in a local directory that match a given search term.",
             inputSchema: {
-                dirPath: z.string().describe("The absolute path to the local directory to search."),
+                dirPath: z.string().optional().describe(`The directory to search in. Defaults to the workspace root: ${ALLOWED_DIR}`),
                 searchTerm: z.string().describe("The search term to look for in file names."),
             }
         },
         async ({ dirPath, searchTerm }) => {
             try {
-                const entries = await searchFiles(dirPath, searchTerm);
+                const resolvedPath = dirPath ? getSecureAbsolutePath(dirPath) : ALLOWED_DIR;
+                const securePath = getSecureAbsolutePath(resolvedPath);
+                const entries = await searchFiles(securePath, searchTerm);
                 
                 return {
                     content: [{
