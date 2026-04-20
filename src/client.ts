@@ -28,7 +28,6 @@ async function runClient() {
     const transport = new StdioClientTransport({
         command: "npx",
         args: ["tsx", "src/server.ts"],
-        env: { ...process.env, MCP_WORKSPACE: process.cwd() },
     });
 
     await mcpClient.connect(transport);
