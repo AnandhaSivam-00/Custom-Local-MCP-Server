@@ -1,5 +1,7 @@
 import fs from "fs/promises";
 import path, { join } from "path";
+import dotenv from "dotenv";
+dotenv.config();
 
 // Defining the fallback directory for the operations
 export const ALLOWED_DIR = process.env.MCP_WORKSPACE_PATH ?
@@ -35,7 +37,8 @@ export async function* walkDirectory(dirPath: string): AsyncGenerator<string> {
 
 // Path validation helper function
 export const getSecureAbsolutePath = (inputPath: string): string => {
-    const absolutePath = path.resolve(ALLOWED_DIR, inputPath);
+    const sanitized = inputPath.replace(/^[/\\]/, "");
+    const absolutePath = path.resolve(ALLOWED_DIR, sanitized);
 
     if(!absolutePath.startsWith(ALLOWED_DIR)) {
         throw new Error(`Path is outside the allowed directory: ${absolutePath}`);
