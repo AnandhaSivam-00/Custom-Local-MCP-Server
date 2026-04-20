@@ -4,6 +4,10 @@ import { z } from "zod";
 
 import { getSecureAbsolutePath } from "../utils/helper.js";
 
+/**
+ * Registers the read local file tool with the MCP server.
+ * @param server Server Instance from MCP to register the tool
+ */
 export const registerReadFileTool = (server: McpServer) => {
     server.registerTool(
         "read_local_file",

@@ -4,6 +4,12 @@ import { z } from "zod";
 
 import { ALLOWED_DIR, getSecureAbsolutePath, walkDirectory } from "../utils/helper.js";
 
+/**
+ * This function recursively walks through a directory and its subdirectories to find files that match the search term in their names.
+ * @param dirPath Absoulte path to the directory
+ * @param searchTerm The files needs to be search using the search term
+ * @returns Returns all the matching file names as a array od strings
+ */
 async function searchFiles(dirPath: string, searchTerm: string): Promise<string[]> {
     const matches: string[] = [];
     const search = searchTerm.toLowerCase();
@@ -19,6 +25,10 @@ async function searchFiles(dirPath: string, searchTerm: string): Promise<string[
     return matches;
 }
 
+/**
+ * Registers the search local files tool with the MCP server.
+ * @param server Server Instance from MCP to register the tool
+ */
 export const registerSearchTool = (server: McpServer) => {
     server.registerTool(
         "search_local_files",

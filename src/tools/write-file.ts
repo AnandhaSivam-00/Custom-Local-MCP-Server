@@ -5,6 +5,10 @@ import { z } from "zod";
 
 import { getSecureAbsolutePath } from "../utils/helper.js";
 
+/**
+ * Registers the write local file tool with the MCP server.
+ * @param server Server Instance from MCP to register the tool
+ */
 export const registerWriteFileTool = (server: McpServer) => {
     server.registerTool(
         "write_local_file",
