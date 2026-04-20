@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { Client } from "@modelcontextprotocol/sdk/client";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio";
 import dotenv from "dotenv";
@@ -64,8 +63,8 @@ async function runClient() {
                 const metrics = ai.getSessionReport().metrics;
                 console.log(`\nTokens used: [Input Tokens: ${metrics.totalPromptTokens}, Output Tokens: ${metrics.totalOutputTokens}, Total Tokens: ${metrics.grandTotalTokens}]`);
 
-                const inputCost = ((metrics.totalPromptTokens || 0) * 0.25).toFixed(3);
-                const outputCost = ((metrics.totalOutputTokens || 0) * 1.50).toFixed(3);
+                const inputCost = ((metrics.totalPromptTokens / 1000000) * 0.25).toFixed(3);
+                const outputCost = ((metrics.totalOutputTokens / 1000000) * 1.50).toFixed(3);
                 const totalCost = (parseFloat(inputCost) + parseFloat(outputCost)).toFixed(3);
                 console.log(`Total amount spent for this session: [Input: ${inputCost}, Output: ${outputCost}, Total: ${totalCost}]`);
 
