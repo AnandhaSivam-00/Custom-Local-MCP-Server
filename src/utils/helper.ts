@@ -1,0 +1,44 @@
+import fs from "fs/promises";
+import path, { join } from "path";
+
+// Defining the fallback directory for the operations
+export const ALLOWED_DIR = process.env.MCP_WORKSPACE_PATH ?
+    path.resolve(process.env.MCP_WORKSPACE_PATH) :
+    path.resolve(process.cwd(), "mcp_workspace") // If no path is provided use the current working dir as a path
+
+
+// Helper function to search for files in a directory and its subdirectories that match a search term in their name. 
+// It returns an array of matching file paths. The function uses an async generator to walk through the directory structure, 
+// and it ignores certain common directories that are typically not relevant for searching (like node_modules, .git, etc.) 
+// to improve performance and avoid unnecessary access errors.
+const IGNORED_DIRS = ["node_modules", ".git", "dist", 'build', 'out', 'coverage', '.next', '.nuxt', '.vscode', '.idea', '.vs', 'vendor', 'bin', 'obj', 'logs', 'tmp', 'temp'];
+
+export async function* walkDirectory(dirPath: string): AsyncGenerator<string> {
+    try {
+        const entries = await fs.readdir(dirPath, { withFileTypes: true });
+        for(const entry of entries) {
+            const fullPath = join(dirPath, entry.name);
+            if(entry.isDirectory()) {
+                if(!IGNORED_DIRS.includes(entry.name)) {
+                    yield* walkDirectory(fullPath);
+                }
+            } 
+            else {
+                yield fullPath;
+            }
+        }
+    }
+    catch(error: any) {
+        // Simply omit this directory if we don't have permission to read it
+    }
+}
+
+// Path validation helper function
+export const getSecureAbsolutePath = (inputPath: string): string => {
+    const absolutePath = path.resolve(ALLOWED_DIR, inputPath);
+
+    if(!absolutePath.startsWith(ALLOWED_DIR)) {
+        throw new Error(`Path is outside the allowed directory: ${absolutePath}`);
+    }
+    return absolutePath;
+}
