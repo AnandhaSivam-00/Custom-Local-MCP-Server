@@ -3,12 +3,9 @@ import { Client } from "@modelcontextprotocol/sdk/client";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio";
 import dotenv from "dotenv";
 import * as readline from "readline";
+import { ChatSessionManager } from "./utils/sessionManager.js";
 
 dotenv.config();
-
-const geminiai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY as string,
-});
 
 // Setting up the terminal interface
 const rl = readline.createInterface({
@@ -23,6 +20,8 @@ const mcpClient = new Client(
 
 async function runClient() {
     console.log("Starting the MCP Client...");
+
+    const ai = new ChatSessionManager();
 
     // Connecting to the MCP Client
     const transport = new StdioClientTransport({
@@ -54,34 +53,35 @@ async function runClient() {
     // 4. The final response from the AI is printed on the terminal
 
     // Start the Chat session
-    const chat = geminiai.chats.create({
-        model: process.env.GEMINI_MODEL || "gemini-1.5-flash-lite-preview-0205",
-        config: {
-            tools: localTools,
-            systemInstruction: "You are an expert coding assistant and document analyser with 25+ years of experience. You have access to the user's local file system. Be concise and explain the code you read or write. And also one thing you should keep in mind is that your name is Wizard-Bot.",
-        }
-    });
-
+    const chat = await ai.createChatSession(localTools);
 
     // Chatting loop
     const askQuestion = () => {
         rl.question("You: ", async (prompt) => {
             if(prompt.toLowerCase() === "exit" || prompt.toLowerCase() === "quit") {
                 console.log("Shutting down...");
-                console.log(`\n [Tokens used: ]`);
+
+                const metrics = ai.getSessionReport().metrics;
+                console.log(`\nTokens used: [Input Tokens: ${metrics.totalPromptTokens}, Output Tokens: ${metrics.totalOutputTokens}, Total Tokens: ${metrics.grandTotalTokens}]`);
+
+                const inputCost = ((metrics.totalPromptTokens || 0) * 0.25).toFixed(3);
+                const outputCost = ((metrics.totalOutputTokens || 0) * 1.50).toFixed(3);
+                const totalCost = (parseFloat(inputCost) + parseFloat(outputCost)).toFixed(3);
+                console.log(`Total amount spent for this session: [Input: ${inputCost}, Output: ${outputCost}, Total: ${totalCost}]`);
+
                 await transport.close();
                 rl.close();
                 process.exit(0);
             }
 
             try {
-                let aiResponse = await chat.sendMessage({ message: prompt });
+                let aiResponse = await ai.sendPrompt(prompt);
 
                 // Handling the tools call and execution loop
                 while(aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
                     const call = aiResponse.functionCalls[0];
                     if(call) {
-                        console.log(`\n  [AI executing: ${call.name}]`);
+                        console.log(`\n[AI executing: ${call.name}]`);
 
                         try {
                             const toolResult = await mcpClient.callTool({
@@ -104,9 +104,9 @@ async function runClient() {
                             })
                         }
                         catch(error: any) {
-                            console.log(`\n  [Tool failed: ${error.message}]`);
+                            console.log(`\n[Tool failed: ${error.message}]`);
 
-                            aiResponse = await chat.sendMessage({
+                            await ai.sendPrompt({
                                 message: [{
                                     functionResponse: {
                                         name: call.name as string,
