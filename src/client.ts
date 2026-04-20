@@ -56,7 +56,7 @@ async function runClient() {
 
     // Start the Chat session
     const chat = geminiai.chats.create({
-        model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+        model: process.env.GEMINI_MODEL || "gemini-1.5-flash-lite-preview-0205",
         config: {
             tools: localTools,
             systemInstruction: "You are an expert coding assistant and document analyser with 25+ years of experience. You have access to the user's local file system. Be concise and explain the code you read or write. And also one thing you should keep in mind is that your name is Wizard-Bot.",
