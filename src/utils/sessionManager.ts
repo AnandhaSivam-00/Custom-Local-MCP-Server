@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Chat } from "@google/genai";
+import { GenerateContentResponse, GoogleGenAI, type Chat } from "@google/genai";
 
 export class ChatSessionManager {
     private geminiai: GoogleGenAI;
@@ -51,9 +51,9 @@ export class ChatSessionManager {
         if(!this.chat) {
             throw new Error("Chat session not initialized. Call createChatSession() first.");
         }
-
+        
         const response = await this.chat.sendMessage({ message: prompt });
-
+        
         // updating the session stats with the token usage from the response
         const usage = response.usageMetadata;
         if(usage) {
@@ -63,6 +63,50 @@ export class ChatSessionManager {
         }
 
         return response;
+    }
+    
+    /**
+     * This function sends a user prompt to the active chat session, writes the response to a cli as real-time chunks and returns the AI's response.
+     * @param prompt Getting the user prompt / context and then feeded into the ai's session as a stream
+     * @returns Returns the response with a some metadata
+    */
+    async sendPromptStreamed(prompt: any): Promise<any> {
+        if(!this.chat) {
+            throw new Error("Chat session not initialized. Call createChatSession() first.");
+        }
+
+        const stream = await this.chat.sendMessageStream({ message: prompt });
+
+        let fullResponse: any = null;
+        let hasStartedPrinting = false;
+
+        for await (const chunk of stream) {
+            try {
+                const chunkText = chunk.text;
+                if(chunkText) {
+                    if(!hasStartedPrinting) {
+                        console.log("\nGemini AI:");
+                        hasStartedPrinting = true;
+                    }
+                    process.stdout.write(chunkText);
+                }
+            } 
+            catch {
+                // Chunk has no text parts (e.g. function call chunk)
+            }
+
+            fullResponse = chunk;
+        }
+
+        // Track token usage from the final chunk
+        const usage = fullResponse?.usageMetadata;
+        if(usage) {
+            this.sessionStats.totalPromptTokens += usage.promptTokenCount || 0;
+            this.sessionStats.totalOutputTokens += usage.candidatesTokenCount || 0;
+            this.sessionStats.grandTotalTokens += usage.totalTokenCount || 0;
+        }
+
+        return fullResponse;
     }
 
     /**

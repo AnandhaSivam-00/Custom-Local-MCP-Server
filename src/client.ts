@@ -74,7 +74,9 @@ async function runClient() {
             }
 
             try {
-                let aiResponse = await ai.sendPrompt(prompt);
+                rl.pause();
+                let aiResponse = await ai.sendPromptStreamed(prompt);
+                rl.resume();
 
                 // Handling the tools call and execution loop
                 while(aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
@@ -93,7 +95,8 @@ async function runClient() {
                                 .map((c: { text: string }) => c.text)
                                 .join("\n");
 
-                            aiResponse = await chat.sendMessage({
+                            rl.pause();
+                            aiResponse = await ai.sendPromptStreamed({
                                 message: [{
                                     functionResponse: {
                                         name: call.name as string,
@@ -101,11 +104,13 @@ async function runClient() {
                                     }
                                 }]
                             })
+                            rl.resume();
                         }
                         catch(error: any) {
                             console.log(`\n[Tool failed: ${error.message}]`);
 
-                            await ai.sendPrompt({
+                            rl.pause();
+                            aiResponse = await ai.sendPromptStreamed({
                                 message: [{
                                     functionResponse: {
                                         name: call.name as string,
@@ -113,13 +118,14 @@ async function runClient() {
                                     }
                                 }]
                             })
+                            rl.resume();
                         }
                     }
 
                 }
 
                 // Print the final AI response after all tool calls are handled
-                console.log(`\nGemini AI:\n${aiResponse.text}\n`);
+                // console.log(`${aiResponse.text}\n`);
             }
             catch(error: any) {
                 console.error(`\nError communicating with AI: ${error.message}\n`);
