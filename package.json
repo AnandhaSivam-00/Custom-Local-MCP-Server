@@ -2,13 +2,18 @@
   "name": "mcp-localfiles-cli",
   "version": "1.0.0",
   "description": "Building the Custom MCP server that list, read, and write directly in our Local environment using the Gemini's flash-lite-preview AI",
-  "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "npx tsx src/client.ts"
+    "test": "npm run build && mcp-inspector node dist/server.js",
+    "dev": "npx tsx src/client.ts",
+    "build": "tsc"
   },
-  "keywords": ["custom-mcp", "mcp", "local-file-mcp", "model-context-protocol"],
+  "keywords": [
+    "custom-mcp",
+    "mcp",
+    "local-file-mcp",
+    "model-context-protocol"
+  ],
   "author": "AnandhaSivam-00",
   "license": "ISC",
   "dependencies": {
@@ -17,6 +22,7 @@
     "dotenv": "^17.4.2"
   },
   "devDependencies": {
+    "@modelcontextprotocol/inspector": "^0.21.2",
     "@types/node": "^25.6.0",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2"
