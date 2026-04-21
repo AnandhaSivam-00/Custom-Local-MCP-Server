@@ -66,6 +66,14 @@ Once started, you can chat with **Wizard-Bot** and ask it to perform file operat
 
 Type `exit` or `quit` to end the session.
 
+## Testing
+
+To test the MCP server functionality, you can use the MCP Inspector:
+
+```bash
+npm run test
+```
+
 ## Project Structure
 
 - `src/server.ts`: The MCP Server implementation that defines and registers tools.
