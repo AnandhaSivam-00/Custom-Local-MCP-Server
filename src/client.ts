@@ -82,7 +82,7 @@ async function runClient() {
                 while(aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
                     const call = aiResponse.functionCalls[0];
                     if(call) {
-                        console.log(`\n[AI executing: ${call.name}]`);
+                        console.log(`\n[Executing tool: ${call.name}]`);
 
                         try {
                             const toolResult = await mcpClient.callTool({

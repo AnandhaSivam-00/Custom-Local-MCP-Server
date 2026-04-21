@@ -1,4 +1,5 @@
 import { GenerateContentResponse, GoogleGenAI, type Chat } from "@google/genai";
+import { Spinner } from "./spinner.js";
 
 export class ChatSessionManager {
     private geminiai: GoogleGenAI;
@@ -75,38 +76,55 @@ export class ChatSessionManager {
             throw new Error("Chat session not initialized. Call createChatSession() first.");
         }
 
-        const stream = await this.chat.sendMessageStream({ message: prompt });
-
         let fullResponse: any = null;
         let hasStartedPrinting = false;
 
-        for await (const chunk of stream) {
-            try {
-                const chunkText = chunk.text;
-                if(chunkText) {
-                    if(!hasStartedPrinting) {
-                        console.log("\nGemini AI:");
-                        hasStartedPrinting = true;
+        const spinner = new Spinner("Thinking");
+        spinner.start();
+
+        try {
+            const stream = await this.chat.sendMessageStream({ message: prompt });
+    
+            for await (const chunk of stream) {
+                try {
+                    const chunkText = chunk.text;
+                    if(chunkText) {
+                        if(!hasStartedPrinting) {
+                            spinner.stop();
+                            process.stdout.write("\nWizard-Bot: ");
+                            hasStartedPrinting = true;
+                        }
+                        process.stdout.write(chunkText);
                     }
-                    process.stdout.write(chunkText);
+                } 
+                catch {
+                    // Chunk has no text parts (e.g. function call chunk)
                 }
-            } 
-            catch {
-                // Chunk has no text parts (e.g. function call chunk)
+    
+                fullResponse = chunk;
             }
-
-            fullResponse = chunk;
+    
+            if(!hasStartedPrinting) {
+                spinner.stop();
+            }
+    
+            // Track token usage from the final chunk
+            const usage = fullResponse?.usageMetadata;
+            if(usage) {
+                this.sessionStats.totalPromptTokens += usage.promptTokenCount || 0;
+                this.sessionStats.totalOutputTokens += usage.candidatesTokenCount || 0;
+                this.sessionStats.grandTotalTokens += usage.totalTokenCount || 0;
+            }
+    
+            return fullResponse;
+        }
+        catch(error: any) {
+            throw error;
+        }
+        finally {
+            spinner.stop();
         }
 
-        // Track token usage from the final chunk
-        const usage = fullResponse?.usageMetadata;
-        if(usage) {
-            this.sessionStats.totalPromptTokens += usage.promptTokenCount || 0;
-            this.sessionStats.totalOutputTokens += usage.candidatesTokenCount || 0;
-            this.sessionStats.grandTotalTokens += usage.totalTokenCount || 0;
-        }
-
-        return fullResponse;
     }
 
     /**
