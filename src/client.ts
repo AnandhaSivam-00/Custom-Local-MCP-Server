@@ -42,7 +42,17 @@ async function runClient() {
             }
         ]
     }));
-    console.log(`Loaded ${localTools.length} tools. Type 'exit' to quit.\n`);
+    console.log(`Loaded ${localTools.length} tools.`);
+
+    // Fetch available prompts from the MCP server
+    const { prompts } = await mcpClient.listPrompts();
+    console.log(`Loaded ${prompts.length} prompts: ${prompts.map(p => p.name).join(", ")}`);
+
+    // Fetch available resources
+    const { resources } = await mcpClient.listResources();
+    console.log(`Loaded ${resources.length} resources: ${resources.map(r => r.uri).join(", ")}`);
+
+    console.log("Type 'exit' to quit.\n")
 
     // Workflow: 
     // 1. Chat sesstion created by loading the available tools

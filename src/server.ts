@@ -7,6 +7,8 @@ dotenv.config();
 import { registerSearchTool } from './tools/search.js';
 import { registerReadFileTool } from './tools/read-file.js';
 import { registerWriteFileTool } from './tools/write-file.js';
+import { registerWokspaceResource } from './resources/workspace.js';
+import { registerPrompts } from './prompts/wizards.js';
 
 import { ALLOWED_DIR } from './utils/helper.js';
 
@@ -21,6 +23,10 @@ const server = new McpServer({
 registerSearchTool(server);
 registerReadFileTool(server);
 registerWriteFileTool(server);
+
+// Resources and Prompt registeration for the discovery and execution.
+registerWokspaceResource(server);
+registerPrompts(server);
 
 
 async function runServer() {

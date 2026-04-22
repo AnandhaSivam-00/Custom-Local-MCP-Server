@@ -54,3 +54,30 @@ export const getSecureAbsolutePath = (inputPath: string): string => {
     }
     return absolutePath;
 }
+
+/**
+ * This helper function takes a file extension as input and returns the corresponding MIME type 
+ * based on a predefined mapping.
+ * @param extension extention of the file
+ * @returns Returns the appropriate mimeType of the file content
+ */
+export const getMimeType = (extension: string): string => {
+    const mimeTypes: Record<string, string> = {
+        txt: "text/plain",
+        md: "text/markdown",
+        json: "application/json",
+        js: "application/javascript",
+        ts: "application/typescript",
+        css: "text/css",
+        html: "text/html",
+        py: "text/x-python",
+        xml: "application/xml",
+        png: "image/png",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        gif: "image/gif",
+        svg: "image/svg+xml"
+    };
+
+    return mimeTypes[extension] ?? "text/plain";
+}
