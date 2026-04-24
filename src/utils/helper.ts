@@ -1,3 +1,5 @@
+import type { Client } from "@modelcontextprotocol/sdk/client";
+import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import fs from "fs/promises";
 import path, { join } from "path";
 import dotenv from "dotenv";
@@ -80,4 +82,66 @@ export const getMimeType = (extension: string): string => {
     };
 
     return mimeTypes[extension] ?? "text/plain";
+}
+
+/**
+ * Extracts "@mentioned" file names from the user prompt, reads each one as
+ * an MCP resource, and injects the content as XML context into the prompt.
+ * @param query User prompt (may contain one or more "@filename" references)
+ * @param mcpClient Connected MCP Client instance
+ * @returns The original query enriched with <context> block, or the original query unchanged if no mentions found
+ */
+export const extractResources = async (query: string, mcpClient: Client): Promise<string> => {
+    const mentions = query.match(/@(\S+)/g)?.map((m) => m.slice(1)) ?? [];
+    if(mentions.length === 0) return query;
+
+    let context = "";
+
+    for (const docId of mentions) {
+        const { contents } = await mcpClient.readResource({
+            uri: `docs://workspace/${docId}`
+        })
+
+        const resource = contents[0];
+        if(!resource) {
+            context += `\n<document id="${docId}">\n[No content returned]\n</document>\n`
+            continue;
+        }
+        else {
+            const text = "text" in resource ? resource.text : `[Binary file - cannot display ${docId}]`;
+            context += `\n<document id="${docId}">\n${text}\n</document>\n`
+        }
+    }
+
+    // Inject that content into the prompt
+    return context ? `${query}\n\n<context>${context}</context>` : query;
+}
+
+/**
+ * Checks if the user prompt is a slash command (e.g. "/format deposition.md"), fetches the corresponding MCP prompt, and returns the server-built messages.
+ * Returns null if the query is not a slash command.
+ * @param query User prompt (may start with a "/" command)
+ * @param mcpClient Connected MCP Client instance
+ * @returns Array of PromptMessages from the server, or null if not a command
+ */
+export const extractPromptCommand = async (query: string, mcpClient: Client) => {
+    if(!query.startsWith("/")) return null;
+
+    const [rawCommand, ...argParts] = query.slice(1).split(" ");
+    const command = rawCommand?.trim();
+    const argument = argParts.join(" ").trim();
+
+    if(!command) return null;
+
+    try {
+        const { messages } = await mcpClient.getPrompt({
+            name: command,
+            ...(argument && { arguments: { doc_id: argument } })
+        }) 
+
+        return messages;
+    }
+    catch(error: any) {
+        throw new Error(`Prompt command "/${command}" failed: ${error.message}`);
+    }
 }
