@@ -3,6 +3,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio";
 import dotenv from "dotenv";
 import * as readline from "readline";
 import { ChatSessionManager } from "./utils/sessionManager.js";
+import { extractPromptCommand, extractResources } from "./utils/helper.js";
+import type { GetPromptResult, PromptMessage } from "@modelcontextprotocol/sdk/types";
 
 dotenv.config();
 
@@ -84,8 +86,25 @@ async function runClient() {
             }
 
             try {
+                let aiResponse = undefined;
+
+                // Handling the "/" commands
+                const promptMessage = await extractPromptCommand(prompt, mcpClient);
+
+                if(promptMessage) {
+                    for (const message of promptMessage as GetPromptResult["messages"]) {
+                        if(message.content.type === "text") {
+                            aiResponse = await ai.sendPromptStreamed(message.content.text)
+                        }
+                    }
+                    askQuestion();
+                    return;
+                }
+
+                const enhancedPrompt = extractResources(prompt, mcpClient);
+
                 rl.pause();
-                let aiResponse = await ai.sendPromptStreamed(prompt);
+                aiResponse = await ai.sendPromptStreamed(enhancedPrompt);
                 rl.resume();
 
                 // Handling the tools call and execution loop
