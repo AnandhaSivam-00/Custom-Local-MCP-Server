@@ -101,7 +101,7 @@ async function runClient() {
                     return;
                 }
 
-                const enhancedPrompt = extractResources(prompt, mcpClient);
+                const enhancedPrompt = await extractResources(prompt, mcpClient);
 
                 rl.pause();
                 aiResponse = await ai.sendPromptStreamed(enhancedPrompt);

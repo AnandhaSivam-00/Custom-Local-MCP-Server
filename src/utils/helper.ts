@@ -128,7 +128,7 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     if(!query.startsWith("/")) return null;
 
     const [rawCommand, ...argParts] = query.slice(1).split(" ");
-    const command = rawCommand?.trim();
+    const command = rawCommand?.trim().replace("/\W+$/", "");
     const argument = argParts.join(" ").trim();
 
     if(!command) return null;
@@ -136,7 +136,8 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     try {
         const { messages } = await mcpClient.getPrompt({
             name: command,
-            ...(argument && { arguments: { doc_id: argument } })
+            // ...(argument && { arguments: { doc_id: argument } })
+            arguments: argument ? { doc_id: argument }: {}
         }) 
 
         return messages;
