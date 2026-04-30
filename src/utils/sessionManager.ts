@@ -86,19 +86,23 @@ export class ChatSessionManager {
             const stream = await this.chat.sendMessageStream({ message: prompt });
     
             for await (const chunk of stream) {
+                const isFunctionCallChunk = chunk.functionCalls && chunk.functionCalls.length > 0;
+
                 try {
-                    const chunkText = chunk.text;
-                    if(chunkText) {
-                        if(!hasStartedPrinting) {
-                            spinner.stop();
-                            process.stdout.write("\nWizard-Bot: ");
-                            hasStartedPrinting = true;
+                    if(!isFunctionCallChunk) {
+                        const chunkText = chunk.text;
+                        if(chunkText) {
+                            if(!hasStartedPrinting) {
+                                spinner.stop();
+                                process.stdout.write("\nWizard-Bot: ");
+                                hasStartedPrinting = true;
+                            }
+                            process.stdout.write(chunkText);
                         }
-                        process.stdout.write(chunkText);
                     }
-                } 
-                catch {
-                    // Chunk has no text parts (e.g. function call chunk)
+                }
+                catch(error: any) {
+                    // Do nothing
                 }
     
                 fullResponse = chunk;
