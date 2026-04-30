@@ -1,8 +1,8 @@
 import type { Client } from "@modelcontextprotocol/sdk/client";
-import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import fs from "fs/promises";
 import path, { join } from "path";
 import dotenv from "dotenv";
+import type { AutoCompleteSuggestion } from "../services/types.js";
 dotenv.config();
 
 // Defining the fallback directory for the operations
@@ -128,7 +128,7 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     if(!query.startsWith("/")) return null;
 
     const [rawCommand, ...argParts] = query.slice(1).split(" ");
-    const command = rawCommand?.trim().replace("/\W+$/", "");
+    const command = rawCommand?.trim().replace(/\W+$/, "");
     const argument = argParts.join(" ").trim();
 
     if(!command) return null;
@@ -145,4 +145,60 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     catch(error: any) {
         throw new Error(`Prompt command "/${command}" failed: ${error.message}`);
     }
+}
+
+/**
+ * Displays the list of the names that are related to the user input with a trigger
+ * @param input Raw input from the user
+ * @param slashCommands All the slash commands with description
+ * @param workspaceFiles All the files from the current workspace
+ * @returns Returns suggestions relevant to the current input.
+ */
+export const computeSuggestions = (
+    input: string,
+    slashCommands: AutoCompleteSuggestion[],
+    workspaceFiles: string[]
+): AutoCompleteSuggestion[] => {
+    // Logic for the autocomplete for the "/" commands, triggers when type "/".
+    // Prompts are must be on the first on the response from the user.
+    if(input.startsWith("/") && !input.slice(1).includes(" ")) {
+        const commandPartial = input.slice(1).toLowerCase();
+
+        return slashCommands.filter(s => s.value.toLowerCase().includes(commandPartial));
+    }
+
+    // Logic for the autocomplete for the "@" commands, triggers when type "@".
+    // Presents anywhere
+    const matchObj = input.match(/@(\S*)$/);
+
+    const maxSuggestionAllowed = process.env.MAX_VISIBLE_SUGGESTION ? Number(process.env.MAX_VISIBLE_SUGGESTION) : 3;
+
+    if(matchObj) {
+        const resourcePartial = (matchObj[1] ?? "").toLowerCase();
+        return workspaceFiles
+            .filter(r => r.toLowerCase().includes(resourcePartial))
+            .slice(0, maxSuggestionAllowed)   // Only the first five result will shows
+            .map((obj) => ({
+                name: obj.split("/")[obj.split("/").length - 1] ?? obj,
+                value: obj
+            }));
+    }
+
+    return [];
+}
+
+/**
+ * Replaces the "/" and "@" commands with respective names
+ * @param input Raw user input
+ * @param suggestion User selected suggestion
+ */
+export const applySuggestion = (
+    input: string,
+    suggestion: AutoCompleteSuggestion
+): string => {
+    if(input.startsWith("/")) {
+        return `/${suggestion.name}`;
+    }
+
+    return input.replace(/@(\S*)$/, `@${suggestion.name}`);
 }
