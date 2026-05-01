@@ -9,7 +9,7 @@ export const runToolCallLoop = async (
     let aiResponse = response;
 
     // Handling the tools call and execution loop
-    while (aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
+    while(aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
         const call = aiResponse.functionCalls[0];
         if(!call) {
             break;
@@ -27,26 +27,22 @@ export const runToolCallLoop = async (
                 .map((c: { text: string }) => c.text)
                 .join("\n");
 
-            aiResponse = await ai.sendPromptStreamed({
-                message: [{
+            aiResponse = await ai.sendPromptStreamed([{
                     functionResponse: {
                         name: call.name as string,
                         response: { result: toolResultText },
                     }
-                }]
-            });
+                }]);
         }
-        catch (error: any) {
+        catch(error: any) {
             console.log(`\n[Tool failed: ${error.message}]`);
 
-            aiResponse = await ai.sendPromptStreamed({
-                message: [{
+            aiResponse = await ai.sendPromptStreamed([{
                     functionResponse: {
                         name: call.name as string,
                         response: { error: error.message },
                     }
-                }]
-            });
+                }]);
         }
 
     }
