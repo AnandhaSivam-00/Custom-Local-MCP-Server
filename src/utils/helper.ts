@@ -1,8 +1,8 @@
 import type { Client } from "@modelcontextprotocol/sdk/client";
-import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
 import fs from "fs/promises";
 import path, { join } from "path";
 import dotenv from "dotenv";
+import type { AutoCompleteSuggestion } from "../services/types.js";
 dotenv.config();
 
 // Defining the fallback directory for the operations
@@ -16,6 +16,9 @@ export const ALLOWED_DIR = process.env.MCP_WORKSPACE_PATH ?
 // and it ignores certain common directories that are typically not relevant for searching (like node_modules, .git, etc.) 
 // to improve performance and avoid unnecessary access errors.
 const IGNORED_DIRS = ["node_modules", ".git", "dist", 'build', 'out', 'coverage', '.next', '.nuxt', '.vscode', '.idea', '.vs', 'vendor', 'bin', 'obj', 'logs', 'tmp', 'temp'];
+
+// Extensions that cannot be meaningfully read as UTF-8 text that are need to be uploaded as a content.
+const BINARY_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "bmp", "ico", "tiff", "tif", "pdf", "zip", "tar", "gz", "rar", "7z", "exe", "dll", "so", "bin", "wasm", "mp3", "mp4", "wav", "ogg", "avi", "mov", "mkv", "ttf", "otf", "woff", "woff2"]);
 
 /**
  * Recursively walks through a directory and its subdirectories.
@@ -92,24 +95,41 @@ export const getMimeType = (extension: string): string => {
  * @returns The original query enriched with <context> block, or the original query unchanged if no mentions found
  */
 export const extractResources = async (query: string, mcpClient: Client): Promise<string> => {
-    const mentions = query.match(/@(\S+)/g)?.map((m) => m.slice(1)) ?? [];
+    // Match both @[path with spaces] and @plain-path, in that priority order
+    const mentions: string[] = [];
+    const regex = /@\[([^\]]+)\]|@(\S+)/g;
+    let match: RegExpExecArray | null;
+    while((match = regex.exec(query)) !== null) {
+        const docId = match[1] ?? match[2]; // [1] = bracket group, [2] = plain group
+        if(docId) {
+            mentions.push(docId);
+        }
+    }
+
     if(mentions.length === 0) return query;
 
     let context = "";
 
     for (const docId of mentions) {
+        // Need to find the extension of the mentioned file
+        const extension = docId.split(".").pop()?.toLowerCase() ?? "";
+        if(BINARY_EXTENSIONS.has(extension)) {
+            context += `\n<document id="${docId}">\n[Binary/image file: "${docId}" (${extension}). Cannot display content as text.]\n</document>\n`;
+            continue;
+        }
+        const resolvedDocId = docId.replace(/\%20/g, " ")
         const { contents } = await mcpClient.readResource({
-            uri: `docs://workspace/${docId}`
+            uri: `docs://workspace/${resolvedDocId}`
         })
 
         const resource = contents[0];
         if(!resource) {
-            context += `\n<document id="${docId}">\n[No content returned]\n</document>\n`
+            context += `\n<document id="${resolvedDocId}">\n[No content returned]\n</document>\n`
             continue;
         }
         else {
-            const text = "text" in resource ? resource.text : `[Binary file - cannot display ${docId}]`;
-            context += `\n<document id="${docId}">\n${text}\n</document>\n`
+            const text = "text" in resource ? resource.text : `[Binary file - cannot display ${resolvedDocId}]`;
+            context += `\n<document id="${resolvedDocId}">\n${text}\n</document>\n`
         }
     }
 
@@ -128,7 +148,7 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     if(!query.startsWith("/")) return null;
 
     const [rawCommand, ...argParts] = query.slice(1).split(" ");
-    const command = rawCommand?.trim().replace("/\W+$/", "");
+    const command = rawCommand?.trim().replace(/\W+$/, "");
     const argument = argParts.join(" ").trim();
 
     if(!command) return null;
@@ -137,7 +157,7 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
         const { messages } = await mcpClient.getPrompt({
             name: command,
             // ...(argument && { arguments: { doc_id: argument } })
-            arguments: argument ? { doc_id: argument }: {}
+            arguments: argument ? { filePath: argument }: {}
         }) 
 
         return messages;
@@ -145,4 +165,67 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
     catch(error: any) {
         throw new Error(`Prompt command "/${command}" failed: ${error.message}`);
     }
+}
+
+/**
+ * Displays the list of the names that are related to the user input with a trigger
+ * @param input Raw input from the user
+ * @param slashCommands All the slash commands with description
+ * @param workspaceFiles All the files from the current workspace
+ * @returns Returns suggestions relevant to the current input.
+ */
+export const computeSuggestions = (
+    input: string,
+    slashCommands: AutoCompleteSuggestion[],
+    workspaceFiles: string[]
+): AutoCompleteSuggestion[] => {
+    // Logic for the autocomplete for the "/" commands, triggers when type "/".
+    // Prompts are must be on the first on the response from the user.
+    if(input.startsWith("/") && !input.slice(1).includes(" ")) {
+        const commandPartial = input.slice(1).toLowerCase();
+
+        return slashCommands.filter(s => s.value.toLowerCase().includes(commandPartial));
+    }
+
+    // Logic for the autocomplete for the "@" commands, triggers when type "@".
+    // Presents anywhere
+    const matchObj = input.match(/@(\[.*?\]|\S*)$/);
+
+    const maxSuggestionAllowed = process.env.MAX_VISIBLE_SUGGESTION ? Number(process.env.MAX_VISIBLE_SUGGESTION) : 3;
+
+    if(matchObj) {
+        const resourcePartial = (matchObj[1] ?? "").replace(/^\[|\]$/g, "").toLowerCase();
+        return workspaceFiles
+            .filter(r => r.toLowerCase().includes(resourcePartial))
+            .slice(0, maxSuggestionAllowed)   // Only the first five result will shows
+            .map((obj) => ({
+                name: obj.split("/")[obj.split("/").length - 1] ?? obj,
+                value: obj
+            }));
+    }
+
+    return [];
+}
+
+/**
+ * Replaces the "/" and "@" commands with respective names
+ * @param input Raw user input
+ * @param suggestion User selected suggestion
+ */
+export const applySuggestion = (
+    input: string,
+    suggestion: AutoCompleteSuggestion
+): string => {
+    if(input.startsWith("/")) {
+        return `/${suggestion.value}`;
+    }
+
+
+    // If the file name contains the space means we need to wrap that with a brackets.
+    const fileRef = suggestion.value.includes(" ")
+        ? `[${suggestion.value}]`
+        : suggestion.value;
+
+    // Replace the trailing @... token (handles both plain and bracket forms)
+    return input.replace(/@(\[.*?\]|\S*)$/, `@${fileRef}`);
 }

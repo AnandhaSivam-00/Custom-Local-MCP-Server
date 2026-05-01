@@ -15,6 +15,12 @@ A custom Model Context Protocol (MCP) implementation that allows Gemini AI to in
 - `read_file`: Read the content of a specific file.
 - `write_file`: Create or overwrite a file with specified content.
 
+## Available Prompts
+
+- `analyse_code`: Analyse the code file by taking the filePath as a argument
+- `generate_file`: Generate the file from a description by taking the file-name, description and language as a argument.
+- `summarize_workspace`: Summarize the entire workspace
+
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) (v18 or higher recommended)

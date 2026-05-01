@@ -78,6 +78,7 @@ export class ChatSessionManager {
 
         let fullResponse: any = null;
         let hasStartedPrinting = false;
+        let allFunctionCalls: any[] = [];
 
         const spinner = new Spinner("Thinking");
         spinner.start();
@@ -86,22 +87,34 @@ export class ChatSessionManager {
             const stream = await this.chat.sendMessageStream({ message: prompt });
     
             for await (const chunk of stream) {
+                const isFunctionCallChunk = chunk.functionCalls && chunk.functionCalls.length > 0;
+
+                if(isFunctionCallChunk) {
+                    allFunctionCalls = chunk.functionCalls as any[];
+                }
+
                 try {
-                    const chunkText = chunk.text;
-                    if(chunkText) {
-                        if(!hasStartedPrinting) {
-                            spinner.stop();
-                            process.stdout.write("\nWizard-Bot: ");
-                            hasStartedPrinting = true;
+                    if(!isFunctionCallChunk) {
+                        const chunkText = chunk.text;
+                        if(chunkText) {
+                            if(!hasStartedPrinting) {
+                                spinner.stop();
+                                process.stdout.write("\nWizard-Bot: ");
+                                hasStartedPrinting = true;
+                            }
+                            process.stdout.write(chunkText);
                         }
-                        process.stdout.write(chunkText);
                     }
-                } 
-                catch {
-                    // Chunk has no text parts (e.g. function call chunk)
+                }
+                catch(error: any) {
+                    // Do nothing
                 }
     
                 fullResponse = chunk;
+            }
+
+            if(allFunctionCalls.length > 0 && fullResponse) {
+                fullResponse = { ...fullResponse, functionCalls: allFunctionCalls }
             }
     
             if(!hasStartedPrinting) {

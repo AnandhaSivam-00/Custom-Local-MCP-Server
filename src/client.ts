@@ -1,18 +1,16 @@
 import { Client } from "@modelcontextprotocol/sdk/client";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio";
 import dotenv from "dotenv";
-import * as readline from "readline";
+import type { GetPromptResult } from "@modelcontextprotocol/sdk/types";
+
+import { getUserInput } from "./services/autocomplete.js";
+import { runToolCallLoop } from "./services/toolCalls.js";
 import { ChatSessionManager } from "./utils/sessionManager.js";
 import { extractPromptCommand, extractResources } from "./utils/helper.js";
-import type { GetPromptResult, PromptMessage } from "@modelcontextprotocol/sdk/types";
+import type { AutoCompleteSuggestion } from "./services/types.js";
+import { Input } from "./services/autocompleteInput.js";
 
 dotenv.config();
-
-// Setting up the terminal interface
-const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-});
 
 const mcpClient = new Client(
     { name: "local-file-system-client", version: "1.0.0" },
@@ -49,11 +47,11 @@ async function runClient() {
     // Fetch available prompts from the MCP server
     const { prompts } = await mcpClient.listPrompts();
     console.log(`Loaded ${prompts.length} prompts: ${prompts.map(p => p.name).join(", ")}`);
-
+    
     // Fetch available resources
     const { resources } = await mcpClient.listResources();
-    console.log(`Loaded ${resources.length} resources: ${resources.map(r => r.uri).join(", ")}`);
-
+    console.log(`Loaded ${resources.length} resources`);
+    
     console.log("Type 'exit' to quit.\n")
 
     // Workflow: 
@@ -66,105 +64,105 @@ async function runClient() {
     // Start the Chat session
     const chat = await ai.createChatSession(localTools);
 
-    // Chatting loop
-    const askQuestion = () => {
-        rl.question("You: ", async (prompt) => {
-            if(prompt.toLowerCase() === "exit" || prompt.toLowerCase() === "quit") {
-                console.log("Shutting down...");
+    // Preparing for the autocomplete operations
+    const slashCommands: AutoCompleteSuggestion[] = prompts.map((p) => ({
+        name: p.name,
+        value: p.name,
+        description: p.description ?? undefined
+    }));
 
-                const metrics = ai.getSessionReport().metrics;
-                console.log(`\nTokens used: [Input Tokens: ${metrics.totalPromptTokens}, Output Tokens: ${metrics.totalOutputTokens}, Total Tokens: ${metrics.grandTotalTokens}]`);
+    // Fetching the all files from the current workspace
+    const workspaceFiles: string[] = [];
 
-                const inputCost = ((metrics.totalPromptTokens / 1000000) * 0.25).toFixed(3);
-                const outputCost = ((metrics.totalOutputTokens / 1000000) * 1.50).toFixed(3);
-                const totalCost = (parseFloat(inputCost) + parseFloat(outputCost)).toFixed(3);
-                console.log(`Total amount spent for this session: [Input: ${inputCost}, Output: ${outputCost}, Total: ${totalCost}]`);
-
-                await transport.close();
-                rl.close();
-                process.exit(0);
-            }
-
-            try {
-                let aiResponse = undefined;
-
-                // Handling the "/" commands
-                const promptMessage = await extractPromptCommand(prompt, mcpClient);
-
-                if(promptMessage) {
-                    for (const message of promptMessage as GetPromptResult["messages"]) {
-                        if(message.content.type === "text") {
-                            aiResponse = await ai.sendPromptStreamed(message.content.text)
-                        }
+    const refreshWorkspaceFiles = async () => {
+        try {
+            const { contents } = await mcpClient.readResource({ uri: "docs://workspace" });
+    
+            const lines = (contents[0] && "text" in contents[0]) ? contents[0].text.split("\n") : "";
+                // workspaceFiles.length = 0;
+                for (const line of lines) {
+                    if(line.startsWith("docs://workspace/")) {
+                        workspaceFiles.push(line.replace("docs://workspace/", ""));
                     }
-                    askQuestion();
-                    return;
                 }
-
-                const enhancedPrompt = await extractResources(prompt, mcpClient);
-
-                rl.pause();
-                aiResponse = await ai.sendPromptStreamed(enhancedPrompt);
-                rl.resume();
-
-                // Handling the tools call and execution loop
-                while(aiResponse.functionCalls && aiResponse.functionCalls.length > 0) {
-                    const call = aiResponse.functionCalls[0];
-                    if(call) {
-                        console.log(`\n[Executing tool: ${call.name}]`);
-
-                        try {
-                            const toolResult = await mcpClient.callTool({
-                                name: call.name as string,
-                                arguments: call.args as Record<string, unknown>
-                            })
-
-                            const toolResultText = (toolResult.content as any)
-                                .filter((c: { type: string, text: string }) => c.type === "text")
-                                .map((c: { text: string }) => c.text)
-                                .join("\n");
-
-                            rl.pause();
-                            aiResponse = await ai.sendPromptStreamed({
-                                message: [{
-                                    functionResponse: {
-                                        name: call.name as string,
-                                        response: { result: toolResultText },
-                                    }
-                                }]
-                            })
-                            rl.resume();
-                        }
-                        catch(error: any) {
-                            console.log(`\n[Tool failed: ${error.message}]`);
-
-                            rl.pause();
-                            aiResponse = await ai.sendPromptStreamed({
-                                message: [{
-                                    functionResponse: {
-                                        name: call.name as string,
-                                        response: { error: error.message },
-                                    }
-                                }]
-                            })
-                            rl.resume();
-                        }
-                    }
-
-                }
-
-                // Print the final AI response after all tool calls are handled
-                // console.log(`${aiResponse.text}\n`);
-            }
-            catch(error: any) {
-                console.error(`\nError communicating with AI: ${error.message}\n`);
-            }
-
-            askQuestion(); // Loop back for the next question
-        })
+        }
+        catch(error: any) {
+            // Return nothing
+        }
     }
 
-    askQuestion();
+    // Chatting loop
+    while(true) {
+        await refreshWorkspaceFiles();
+
+        let userResponse: string;
+
+        try {
+            userResponse = await Input({
+                message: "You: ",
+                slashCommands,
+                workspaceFiles
+            });
+        }
+        catch(error: any) {
+            if(error?.name === "ExitPromptError") {
+                userResponse = "exit";
+            }
+            else {
+                throw error;
+            }
+        }
+
+        userResponse = userResponse.trim();
+
+        if(!userResponse) {
+            continue;
+        }
+
+        if(userResponse.toLowerCase() === "exit" || userResponse.toLowerCase() === "quit") {
+            console.log("Shutting down...");
+
+            const metrics = ai.getSessionReport().metrics;
+            console.log(`\nTokens used: [Input Tokens: ${metrics.totalPromptTokens}, Output Tokens: ${metrics.totalOutputTokens}, Total Tokens: ${metrics.grandTotalTokens}]`);
+
+            const inputCost = ((metrics.totalPromptTokens / 1000000) * 0.25).toFixed(3);
+            const outputCost = ((metrics.totalOutputTokens / 1000000) * 1.50).toFixed(3);
+            const totalCost = (parseFloat(inputCost) + parseFloat(outputCost)).toFixed(3);
+            console.log(`Total amount spent for this session: [Input: ${inputCost}, Output: ${outputCost}, Total: ${totalCost}]`);
+
+            await transport.close();
+            process.exit(0);
+        }
+
+        if(!userResponse) {
+            continue;
+        }
+
+        try {
+            // Handling the "/" commands
+            const promptMessage = await extractPromptCommand(userResponse, mcpClient);
+
+            if(promptMessage) {
+                for (const message of promptMessage as GetPromptResult["messages"]) {
+                    if(message.content.type === "text") {
+                        const response = await ai.sendPromptStreamed(message.content.text)
+
+                        await runToolCallLoop(response, mcpClient, ai)
+                    }
+                }
+                process.stdout.write("\n");
+                continue;
+            }
+
+            const enhancedPrompt = await extractResources(userResponse, mcpClient);
+            const response = await ai.sendPromptStreamed(enhancedPrompt);
+            await runToolCallLoop(response, mcpClient, ai);
+            process.stdout.write("\n");
+        }
+        catch(error: any) {
+            console.error(`\nError communicating with AI: ${error.message}\n`);
+        }
+    }
 }
 
 runClient().catch((error: any) => {
