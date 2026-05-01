@@ -78,6 +78,7 @@ export class ChatSessionManager {
 
         let fullResponse: any = null;
         let hasStartedPrinting = false;
+        let allFunctionCalls: any[] = [];
 
         const spinner = new Spinner("Thinking");
         spinner.start();
@@ -87,6 +88,10 @@ export class ChatSessionManager {
     
             for await (const chunk of stream) {
                 const isFunctionCallChunk = chunk.functionCalls && chunk.functionCalls.length > 0;
+
+                if(isFunctionCallChunk) {
+                    allFunctionCalls = chunk.functionCalls as any[];
+                }
 
                 try {
                     if(!isFunctionCallChunk) {
@@ -106,6 +111,10 @@ export class ChatSessionManager {
                 }
     
                 fullResponse = chunk;
+            }
+
+            if(allFunctionCalls.length > 0 && fullResponse) {
+                fullResponse = { ...fullResponse, functionCalls: allFunctionCalls }
             }
     
             if(!hasStartedPrinting) {
