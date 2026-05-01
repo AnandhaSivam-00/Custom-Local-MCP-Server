@@ -51,7 +51,8 @@ export const Input = createPrompt<string, InputConfig>(
             // Enter key - accept suggestion and submit the answer
             if(isEnterKey(key)) {
                 if(activeSuggestion) {
-                    applySuggestion(value, activeSuggestion)
+                    const finalDraft = applySuggestion(value, activeSuggestion)
+                    done(finalDraft);
                 }
                 else {
                     done(value)
