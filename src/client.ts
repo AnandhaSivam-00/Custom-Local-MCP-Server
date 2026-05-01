@@ -50,7 +50,7 @@ async function runClient() {
     
     // Fetch available resources
     const { resources } = await mcpClient.listResources();
-    console.log(`Loaded ${resources.length} resources: ${resources.map(r => r.uri).join(", ")}`);
+    console.log(`Loaded ${resources.length} resources`);
     
     console.log("Type 'exit' to quit.\n")
 

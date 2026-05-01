@@ -44,7 +44,6 @@ export const runToolCallLoop = async (
                     }
                 }]);
         }
-
     }
 
     return aiResponse

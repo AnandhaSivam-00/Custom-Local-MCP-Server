@@ -157,7 +157,7 @@ export const extractPromptCommand = async (query: string, mcpClient: Client) => 
         const { messages } = await mcpClient.getPrompt({
             name: command,
             // ...(argument && { arguments: { doc_id: argument } })
-            arguments: argument ? { doc_id: argument }: {}
+            arguments: argument ? { filePath: argument }: {}
         }) 
 
         return messages;
