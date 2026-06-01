@@ -73,7 +73,7 @@ Once started, you can chat with **Wizard-Bot** and ask it to perform file operat
 - "Read the content of src/server.ts and explain it."
 - "Create a new file called hello.txt with the text 'Hello from MCP!'"
 
-Type `/exit` or `/quit` to end the session.
+Type `exit` or `quit` to end the session.
 
 ## Testing
 
@@ -94,3 +94,20 @@ npm run test
 ## Security Note
 
 This tool has write access to your local files within the `ALLOWED_DIR` (specified by `MCP_WORKSPACE_PATH`). Always review the actions the AI is proposing before allowing it to proceed if used in a production environment.
+
+## Snapshots
+<img width="606" height="200" alt="image" src="https://github.com/user-attachments/assets/a5730551-fbbf-442f-a600-7a87abfbf473" />
+
+<img width="606" height="200" alt="image" src="https://github.com/user-attachments/assets/a31fd153-8e6f-4844-a00f-92403b602cd1" />
+
+<img width="606" height="200" alt="image" src="https://github.com/user-attachments/assets/b216520b-936f-48bb-87a3-1ce6bd5138fe" />
+
+<img width="606" height="200" alt="image" src="https://github.com/user-attachments/assets/fe047b79-e527-4c94-bf74-ca4c9e560dfd" />
+
+<img width="606" height="100" alt="image" src="https://github.com/user-attachments/assets/017a87c7-86a0-46f7-a3c0-176c27272437" />
+
+
+
+
+
+
