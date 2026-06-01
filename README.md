@@ -48,13 +48,16 @@ The application requires an API key from Google Gemini to function. Create a `.e
 # Required: Your Google Gemini API Key
 GEMINI_API_KEY=your_api_key_here
 
-# Optional: The Gemini model to use (Defaults to gemini-1.5-flash-lite-preview-0205)
+# Optional: The Gemini model to use (Defaults to gemini-1.5-flash-lite)
 # Note: Ensure the model name is correct as per Google's latest releases.
-GEMINI_MODEL=gemini-1.5-flash-lite-preview-0205
+GEMINI_MODEL=gemini-1.5-flash-lite
 
 # Optional: Custom workspace path for file operations
 # Defaults to a folder named 'mcp_workspace' in the project root if not set.
 MCP_WORKSPACE_PATH=./mcp_workspace
+
+#Required: For displaying the suggestion while typing
+MAX_VISIBLE_SUGGESTION=5
 ```
 
 ## Usage
@@ -70,7 +73,7 @@ Once started, you can chat with **Wizard-Bot** and ask it to perform file operat
 - "Read the content of src/server.ts and explain it."
 - "Create a new file called hello.txt with the text 'Hello from MCP!'"
 
-Type `exit` or `quit` to end the session.
+Type `/exit` or `/quit` to end the session.
 
 ## Testing
 

@@ -33,7 +33,7 @@ export class ChatSessionManager {
         }[];
     }[]): Promise<Chat> {
         this.chat = this.geminiai.chats.create({
-            model: process.env.GEMINI_MODEL || "gemini-1.5-flash-lite-preview-0205",
+            model: process.env.GEMINI_MODEL || "gemini-1.5-flash-lite",
             config: {
                 tools: localTools,
                 systemInstruction: "You are an expert coding assistant and document analyser with 25+ years of experience. You have access to the user's local file system. Be concise and explain the code you read or write. And also one thing you should keep in mind is that your name is Wizard-Bot. Don't need to provide the full content in the chat, like if I ask you to write someting in the file means, you don't need to provide the full content in the chat.",
